@@ -76,6 +76,11 @@ final class EngineSurface extends GLSurfaceView implements GLSurfaceView.Rendere
             previousX = downX = event.getX();
             previousY = downY = event.getY();
             previousPinchDistance = 0.0f;
+            if (activeTool != 0) {
+                final float px = event.getX();
+                final float py = event.getY();
+                queueEvent(() -> NativeBridge.nativeBeginManipulation(px, py));
+            }
             return true;
         }
 
