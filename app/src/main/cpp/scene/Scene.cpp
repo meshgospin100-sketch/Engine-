@@ -15,6 +15,15 @@ int Scene::add(GameObject object) {
     return static_cast<int>(objects_.size() - 1);
 }
 
+GameObject* Scene::objectAt(int objectIndex) {
+    if (objectIndex < 0 || objectIndex >= static_cast<int>(objects_.size())) return nullptr;
+    return &objects_[static_cast<std::size_t>(objectIndex)];
+}
+const GameObject* Scene::objectAt(int objectIndex) const {
+    if (objectIndex < 0 || objectIndex >= static_cast<int>(objects_.size())) return nullptr;
+    return &objects_[static_cast<std::size_t>(objectIndex)];
+}
+
 bool Scene::setParent(int childIndex, int parentIndex) {
     const int count = static_cast<int>(objects_.size());
     if (childIndex < 0 || childIndex >= count) return false;
@@ -42,23 +51,35 @@ void Scene::buildDefaultScene() {
     clear();
 
     GameObject root("Scene Root");
+    root.selectable = false;
     const int rootIndex = add(std::move(root));
 
-    auto floorMesh = std::make_shared<Mesh>(Mesh::createPlane(18.0f));
+    auto floorMesh = std::make_shared<Mesh>(Mesh::createPlane(80.0f));
     GameObject floor("Ground");
+    floor.selectable = false;
     floor.meshRenderer.mesh = floorMesh;
-    floor.meshRenderer.material.baseColor = {0.30f, 0.34f, 0.39f};
-    floor.meshRenderer.material.ambient = 0.48f;
+    floor.meshRenderer.material.baseColor = {0.24f, 0.27f, 0.31f};
+    floor.meshRenderer.material.ambient = 0.62f;
     const int floorIndex = add(std::move(floor));
     setParent(floorIndex, rootIndex);
 
-    auto gridMesh = std::make_shared<Mesh>(Mesh::createGrid(18.0f, 1.0f));
+    auto gridMesh = std::make_shared<Mesh>(Mesh::createGrid(80.0f, 1.0f));
     GameObject grid("World Grid");
+    grid.selectable = false;
     grid.meshRenderer.mesh = gridMesh;
-    grid.meshRenderer.material.baseColor = {0.13f, 0.18f, 0.23f};
+    grid.meshRenderer.material.baseColor = {0.15f, 0.19f, 0.24f};
     grid.meshRenderer.material.unlit = true;
     const int gridIndex = add(std::move(grid));
     setParent(gridIndex, rootIndex);
+
+    auto majorGridMesh = std::make_shared<Mesh>(Mesh::createGrid(80.0f, 5.0f));
+    GameObject majorGrid("Major Grid");
+    majorGrid.selectable = false;
+    majorGrid.meshRenderer.mesh = majorGridMesh;
+    majorGrid.meshRenderer.material.baseColor = {0.28f, 0.33f, 0.40f};
+    majorGrid.meshRenderer.material.unlit = true;
+    const int majorGridIndex = add(std::move(majorGrid));
+    setParent(majorGridIndex, rootIndex);
 
     auto cubeMesh = std::make_shared<Mesh>(Mesh::createCube());
     auto checkerTexture = std::make_shared<Texture2D>();
