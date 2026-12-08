@@ -8,6 +8,7 @@ add_library(engine SHARED
     renderer/Camera.cpp
     renderer/Mesh.cpp
     renderer/Terrain.cpp
+    renderer/TerrainSculpt.cpp
     renderer/Texture2D.cpp
     renderer/ModelImporter.cpp
     renderer/Renderer.cpp
