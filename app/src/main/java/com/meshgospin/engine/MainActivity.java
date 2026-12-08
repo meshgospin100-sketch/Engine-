@@ -1,6 +1,14 @@
 package com.meshgospin.engine;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.database.Cursor;
+import android.net.Uri;
+import android.provider.OpenableColumns;
+import android.widget.Toast;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Bundle;
@@ -20,6 +28,9 @@ public final class MainActivity extends Activity {
     private TextView[] objectRows = new TextView[3];
     private int activeTool = 0;
     private int selectedObject = -1;
+    private LinearLayout assetBrowser;
+    private int nextImportedObjectIndex = 7;
+    private static final int REQUEST_IMPORT_MODEL = 701;
 
     private static final int COLOR_APP = Color.rgb(15, 20, 27);
     private static final int COLOR_PANEL = Color.rgb(27, 35, 45);
@@ -110,6 +121,14 @@ public final class MainActivity extends Activity {
 
         TextView mode = label("SCENE EDIT MODE", 9, COLOR_MUTED, true);
         bar.addView(mode);
+        TextView importButton = label("  + IMPORT MODEL  ", 9, COLOR_TEXT, true);
+        importButton.setPadding(dp(5), 0, dp(5), 0);
+        importButton.setBackgroundColor(COLOR_ACCENT);
+        importButton.setOnClickListener(v -> launchModelPicker());
+        LinearLayout.LayoutParams importParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, dp(24));
+        importParams.leftMargin = dp(8);
+        bar.addView(importButton, importParams);
         return bar;
     }
 
@@ -183,6 +202,23 @@ public final class MainActivity extends Activity {
         hint.setGravity(Gravity.TOP);
         panel.addView(hint, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        View assetDivider = new View(this);
+        assetDivider.setBackgroundColor(COLOR_LINE);
+        LinearLayout.LayoutParams assetDividerParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
+        assetDividerParams.topMargin = dp(7);
+        assetDividerParams.bottomMargin = dp(5);
+        panel.addView(assetDivider, assetDividerParams);
+        TextView assetHeading = label("ASSET BROWSER", 9, COLOR_MUTED, true);
+        panel.addView(assetHeading, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(20)));
+        assetBrowser = new LinearLayout(this);
+        assetBrowser.setOrientation(LinearLayout.VERTICAL);
+        TextView emptyAssets = label("No imported assets", 9, COLOR_MUTED, false);
+        assetBrowser.addView(emptyAssets);
+        panel.addView(assetBrowser, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         return panel;
     }
 
@@ -241,6 +277,81 @@ public final class MainActivity extends Activity {
                         ? COLOR_LINE : COLOR_PANEL);
             }
         }
+    }
+
+
+    private void launchModelPicker() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[] {
+                "model/gltf-binary", "model/gltf+json", "application/octet-stream"
+        });
+        startActivityForResult(intent, REQUEST_IMPORT_MODEL);
+    }
+
+    private String displayName(Uri uri) {
+        try (Cursor cursor = getContentResolver().query(uri, null, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                int column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if (column >= 0) return cursor.getString(column);
+            }
+        } catch (Exception ignored) { }
+        return "imported_model.glb";
+    }
+
+    private File copyImportToAppStorage(Uri uri, String name) throws Exception {
+        File directory = new File(getExternalFilesDir(null), "Imports");
+        if (!directory.exists() && !directory.mkdirs()) throw new Exception("Cannot create Imports folder");
+        String safeName = name.replaceAll("[^A-Za-z0-9._-]", "_");
+        File destination = new File(directory, System.currentTimeMillis() + "_" + safeName);
+        try (InputStream input = getContentResolver().openInputStream(uri);
+             FileOutputStream output = new FileOutputStream(destination)) {
+            if (input == null) throw new Exception("Cannot open selected file");
+            byte[] buffer = new byte[32768];
+            int read;
+            while ((read = input.read(buffer)) != -1) output.write(buffer, 0, read);
+        }
+        return destination;
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_IMPORT_MODEL || resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        String name = displayName(uri);
+        try {
+            File copied = copyImportToAppStorage(uri, name);
+            Toast.makeText(this, "Importing " + name, Toast.LENGTH_SHORT).show();
+            surface.importModel(copied.getAbsolutePath(), count -> {
+                if (count <= 0) {
+                    Toast.makeText(this, "Import failed. Check GLB/glTF file and texture references.", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                addImportedAsset(name, nextImportedObjectIndex);
+                nextImportedObjectIndex += count;
+                Toast.makeText(this, "Imported " + count + " mesh primitive(s)", Toast.LENGTH_LONG).show();
+            });
+        } catch (Exception error) {
+            Toast.makeText(this, "File copy failed: " + error.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void addImportedAsset(String name, int firstObjectIndex) {
+        if (assetBrowser == null) return;
+        if (assetBrowser.getChildCount() == 1
+                && assetBrowser.getChildAt(0) instanceof TextView
+                && ((TextView) assetBrowser.getChildAt(0)).getText().toString().equals("No imported assets")) {
+            assetBrowser.removeAllViews();
+        }
+        TextView row = label("▣  " + name, 9, COLOR_TEXT, false);
+        row.setPadding(dp(2), dp(2), 0, dp(2));
+        row.setOnClickListener(v -> {
+            surface.selectObject(firstObjectIndex);
+            onSelectionChanged(firstObjectIndex);
+        });
+        assetBrowser.addView(row, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(24)));
     }
 
     @Override protected void onPause() {
