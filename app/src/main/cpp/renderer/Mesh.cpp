@@ -58,7 +58,8 @@ Mesh Mesh::createCube() {
     const auto face = [&vertices, &indices](const float p[4][3], const float n[3]) {
         const unsigned short base = static_cast<unsigned short>(vertices.size());
         for (int i = 0; i < 4; ++i)
-            vertices.push_back({{p[i][0], p[i][1], p[i][2]}, {n[0], n[1], n[2]}});
+            const float uvs[4][2] = {{0.0f,0.0f},{1.0f,0.0f},{1.0f,1.0f},{0.0f,1.0f}};
+            vertices.push_back({{p[i][0], p[i][1], p[i][2]}, {n[0], n[1], n[2]}, {uvs[i][0], uvs[i][1]}});
         const unsigned short local[] = {0, 1, 2, 0, 2, 3};
         for (unsigned short index : local) indices.push_back(static_cast<unsigned short>(base + index));
     };
