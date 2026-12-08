@@ -1,5 +1,6 @@
 #include "Mesh.h"
 #include <cstddef>
+#include <utility>
 
 namespace engine {
 Mesh::Mesh(std::vector<Vertex> vertices, std::vector<unsigned short> indices, Primitive primitive)
