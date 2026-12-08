@@ -9,5 +9,6 @@ struct Material {
     float ambient = 0.30f;
     float shininess = 24.0f;
     bool unlit = false;
+    std::shared_ptr<Texture2D> texture;
 };
 }
