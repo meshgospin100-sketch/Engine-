@@ -8,6 +8,7 @@ final class NativeBridge {
     static native void nativeResize(int width, int height);
     static native void nativeRender();
     static native void nativeShutdown();
+    static native int nativeImportModel(String absolutePath);
 
     static native void nativeTouch(float deltaX, float deltaY, int action);
     static native void nativeZoom(float factor);
