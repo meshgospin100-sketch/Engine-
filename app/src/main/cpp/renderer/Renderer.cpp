@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 #include "../core/Logger.h"
+#include "ModelImporter.h"
 
 namespace engine {
 namespace {
@@ -30,6 +31,8 @@ precision mediump float;
 uniform vec3 uBaseColor;
 uniform float uAmbient;
 uniform float uShininess;
+uniform float uMetallic;
+uniform float uRoughness;
 uniform vec3 uLightDirection;
 uniform vec3 uCameraPosition;
 uniform int uUnlit;
@@ -48,9 +51,14 @@ void main() {
     vec3 viewDirection = normalize(uCameraPosition - vWorldPosition);
     vec3 halfDirection = normalize(lightDirection + viewDirection);
     float diffuse = max(dot(normal, lightDirection), 0.0);
-    float specular = pow(max(dot(normal, halfDirection), 0.0), max(uShininess, 1.0));
-    vec3 illumination = albedo * (uAmbient + diffuse * 0.82);
-    illumination += vec3(0.22) * specular * 0.35;
+    float roughness = clamp(uRoughness, 0.04, 1.0);
+    float metallic = clamp(uMetallic, 0.0, 1.0);
+    float exponent = mix(128.0, 2.0, roughness);
+    float specular = pow(max(dot(normal, halfDirection), 0.0), exponent);
+    vec3 f0 = mix(vec3(0.04), albedo, metallic);
+    vec3 diffuseColor = albedo * (1.0 - metallic);
+    vec3 illumination = diffuseColor * (uAmbient + diffuse * 0.82);
+    illumination += f0 * specular * (1.0 - roughness * 0.65);
     gl_FragColor = vec4(illumination, 1.0);
 }
 )";
@@ -175,6 +183,8 @@ void Renderer::initialize() {
     colorLocation_ = glGetUniformLocation(program_, "uBaseColor");
     ambientLocation_ = glGetUniformLocation(program_, "uAmbient");
     shininessLocation_ = glGetUniformLocation(program_, "uShininess");
+    metallicLocation_ = glGetUniformLocation(program_, "uMetallic");
+    roughnessLocation_ = glGetUniformLocation(program_, "uRoughness");
     lightDirectionLocation_ = glGetUniformLocation(program_, "uLightDirection");
     cameraPositionLocation_ = glGetUniformLocation(program_, "uCameraPosition");
     unlitLocation_ = glGetUniformLocation(program_, "uUnlit");
@@ -213,6 +223,8 @@ void Renderer::drawObject(const GameObject& object, const Matrix4& model,
     glUniform3f(colorLocation_, material.baseColor.x, material.baseColor.y, material.baseColor.z);
     glUniform1f(ambientLocation_, material.ambient);
     glUniform1f(shininessLocation_, material.shininess);
+    glUniform1f(metallicLocation_, material.metallic);
+    glUniform1f(roughnessLocation_, material.roughness);
     glUniform3f(lightDirectionLocation_, -0.45f, -1.0f, -0.35f);
     const Vector3 eye = camera_.position();
     glUniform3f(cameraPositionLocation_, eye.x, eye.y, eye.z);
@@ -340,6 +352,22 @@ void Renderer::selectObject(int objectIndex) {
     const GameObject* object = scene_.objectAt(objectIndex);
     selectedIndex_ = (object && object->active && object->selectable
         && object->meshRenderer.mesh) ? objectIndex : -1;
+}
+
+int Renderer::importModel(const std::string& path) {
+    ModelImportResult imported = ModelImporter::loadGLTF(path);
+    if (!imported.success) {
+        Logger::write(LogLevel::Error, "Model import failed: " + imported.error);
+        return 0;
+    }
+    int firstIndex = -1;
+    for (GameObject& object : imported.objects) {
+        const int index = scene_.add(std::move(object));
+        if (firstIndex < 0) firstIndex = index;
+    }
+    selectedIndex_ = firstIndex;
+    Logger::write(LogLevel::Info, "Imported model objects: " + std::to_string(imported.objects.size()));
+    return static_cast<int>(imported.objects.size());
 }
 
 void Renderer::setEditorTool(int tool) {
