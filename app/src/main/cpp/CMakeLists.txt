@@ -3,6 +3,7 @@ project(engine LANGUAGES C CXX)
 add_library(engine SHARED
     native_engine.cpp
     core/Engine.cpp
+    animation/Animation.cpp
     core/Logger.cpp
     renderer/Camera.cpp
     renderer/Mesh.cpp
