@@ -1,6 +1,8 @@
 #include "Scene.h"
 #include <utility>
 #include "../renderer/Mesh.h"
+#include "../renderer/Terrain.h"
+#include "../renderer/Texture2D.h"
 
 namespace engine {
 void Scene::clear() {
@@ -54,14 +56,14 @@ void Scene::buildDefaultScene() {
     root.selectable = false;
     const int rootIndex = add(std::move(root));
 
-    auto floorMesh = std::make_shared<Mesh>(Mesh::createPlane(80.0f));
-    GameObject floor("Ground");
-    floor.selectable = false;
-    floor.meshRenderer.mesh = floorMesh;
-    floor.meshRenderer.material.baseColor = {0.24f, 0.27f, 0.31f};
-    floor.meshRenderer.material.ambient = 0.62f;
-    const int floorIndex = add(std::move(floor));
-    setParent(floorIndex, rootIndex);
+    GameObject landscape("Landscape");
+    landscape.terrain = std::make_shared<Terrain>(129, 0.5f);
+    landscape.meshRenderer.mesh = std::make_shared<Mesh>(landscape.terrain->buildMesh());
+    landscape.meshRenderer.material.baseColor = {0.24f, 0.39f, 0.20f};
+    landscape.meshRenderer.material.ambient = 0.72f;
+    landscape.meshRenderer.material.roughness = 0.92f;
+    const int landscapeIndex = add(std::move(landscape));
+    setParent(landscapeIndex, rootIndex);
 
     auto gridMesh = std::make_shared<Mesh>(Mesh::createGrid(80.0f, 1.0f));
     GameObject grid("World Grid");
