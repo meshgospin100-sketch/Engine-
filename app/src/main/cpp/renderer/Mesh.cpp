@@ -80,8 +80,8 @@ Mesh Mesh::createCube() {
 Mesh Mesh::createPlane(float halfExtent) {
     const float e = halfExtent;
     std::vector<Vertex> vertices = {
-        {{-e,0,e},{0,1,0}}, {{e,0,e},{0,1,0}},
-        {{e,0,-e},{0,1,0}}, {{-e,0,-e},{0,1,0}}
+        {{-e,0,e},{0,1,0},{0,0}}, {{e,0,e},{0,1,0},{1,0}},
+        {{e,0,-e},{0,1,0},{1,1}}, {{-e,0,-e},{0,1,0},{0,1}}
     };
     return Mesh(std::move(vertices), {0,1,2,0,2,3});
 }
