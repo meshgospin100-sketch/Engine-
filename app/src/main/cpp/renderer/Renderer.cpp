@@ -342,7 +342,58 @@ void Renderer::selectObject(int objectIndex) {
         && object->meshRenderer.mesh) ? objectIndex : -1;
 }
 
-void Renderer::setEditorTool(int tool) { editorTool_ = std::clamp(tool, 0, 3); }
+void Renderer::setEditorTool(int tool) {
+    editorTool_ = std::clamp(tool, 0, 3);
+    selectedAxis_ = -1;
+}
+
+void Renderer::beginManipulation(float pixelX, float pixelY) {
+    selectedAxis_ = -1;
+    if (editorTool_ == 0) return;
+    const GameObject* object = scene_.objectAt(selectedIndex_);
+    if (!object || !object->active || !object->selectable) return;
+    const Matrix4 model = scene_.worldMatrix(selectedIndex_);
+    const Vector3 center{model.m[12], model.m[13], model.m[14]};
+    const float axisLength = std::max(1.25f, maxWorldScale(model) * 1.8f);
+    const Vector3 axes[3] = {
+        {1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, 1.0f}
+    };
+    const Matrix4 vp = Matrix4::multiply(
+        camera_.projectionMatrix(static_cast<float>(width_) / static_cast<float>(height_)),
+        camera_.viewMatrix());
+    const auto project = [this, &vp](const Vector3& point, float& sx, float& sy) {
+        const float cx = vp.m[0]*point.x + vp.m[4]*point.y + vp.m[8]*point.z + vp.m[12];
+        const float cy = vp.m[1]*point.x + vp.m[5]*point.y + vp.m[9]*point.z + vp.m[13];
+        const float cw = vp.m[3]*point.x + vp.m[7]*point.y + vp.m[11]*point.z + vp.m[15];
+        if (cw <= 0.001f) return false;
+        sx = (cx/cw*0.5f+0.5f)*static_cast<float>(width_);
+        sy = (0.5f-cy/cw*0.5f)*static_cast<float>(height_);
+        return true;
+    };
+    float sx=0.0f, sy=0.0f;
+    if (!project(center,sx,sy)) return;
+    float best=26.0f;
+    for (int i=0;i<3;++i) {
+        float ex=0.0f, ey=0.0f;
+        if (!project(center+axes[i]*axisLength,ex,ey)) continue;
+        const float vx=ex-sx, vy=ey-sy, len2=vx*vx+vy*vy;
+        if (len2<16.0f) continue;
+        const float t=std::clamp(((pixelX-sx)*vx+(pixelY-sy)*vy)/len2,0.0f,1.0f);
+        const float px=sx+vx*t, py=sy+vy*t;
+        const float d=std::sqrt((pixelX-px)*(pixelX-px)+(pixelY-py)*(pixelY-py));
+        if (d<best) {
+            best=d; selectedAxis_=i;
+            const float len=std::sqrt(len2);
+            dragAxisScreen_={vx/len,vy/len,0.0f};
+            dragAxisWorld_=axes[i];
+        }
+    }
+    if (selectedAxis_>=0) {
+        constexpr float halfFov=55.0f*0.017453292519943295f*0.5f;
+        const float depth=(camera_.position()-center).length();
+        dragUnitsPerPixel_=(2.0f*depth*std::tan(halfFov))/static_cast<float>(std::max(height_,1));
+    }
+}
 
 void Renderer::manipulateSelected(float dx, float dy) {
     if (editorTool_ == 0) {
@@ -351,6 +402,24 @@ void Renderer::manipulateSelected(float dx, float dy) {
     }
     GameObject* object = scene_.objectAt(selectedIndex_);
     if (!object || !object->selectable) return;
+    if (selectedAxis_ >= 0 && dragUnitsPerPixel_ > 0.0f) {
+        const float amount = (dx*dragAxisScreen_.x + dy*dragAxisScreen_.y);
+        if (editorTool_ == 1) {
+            object->transform.position = object->transform.position
+                + dragAxisWorld_ * (amount * dragUnitsPerPixel_);
+        } else if (editorTool_ == 2) {
+            const float angle=amount*0.55f;
+            if (selectedAxis_==0) object->transform.rotationDegrees.x+=angle;
+            if (selectedAxis_==1) object->transform.rotationDegrees.y+=angle;
+            if (selectedAxis_==2) object->transform.rotationDegrees.z+=angle;
+        } else if (editorTool_ == 3) {
+            const float factor=std::exp(amount*0.005f);
+            if (selectedAxis_==0) object->transform.scale.x=std::clamp(object->transform.scale.x*factor,0.05f,100.0f);
+            if (selectedAxis_==1) object->transform.scale.y=std::clamp(object->transform.scale.y*factor,0.05f,100.0f);
+            if (selectedAxis_==2) object->transform.scale.z=std::clamp(object->transform.scale.z*factor,0.05f,100.0f);
+        }
+        return;
+    }
     if (editorTool_ == 1) {
         const float units = camera_.worldUnitsPerPixel(static_cast<float>(height_));
         object->transform.position = object->transform.position
@@ -375,6 +444,7 @@ void Renderer::shutdown() {
     if (editorVertexBuffer_) glDeleteBuffers(1, &editorVertexBuffer_);
     program_ = editorProgram_ = editorVertexBuffer_ = 0;
     selectedIndex_ = -1;
+    selectedAxis_ = -1;
     initialized_ = false;
     Logger::write(LogLevel::Info, "Editor viewport shut down");
 }
