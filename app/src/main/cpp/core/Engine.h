@@ -14,6 +14,7 @@ public:
     void selectObject(int objectIndex);
     int selectedObjectIndex() const;
     void setEditorTool(int tool);
+    void beginManipulation(float pixelX, float pixelY);
     void manipulateSelected(float deltaX, float deltaY);
     void shutdown();
 private:
