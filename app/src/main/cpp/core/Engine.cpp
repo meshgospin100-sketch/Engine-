@@ -18,6 +18,7 @@ void Engine::selectAt(float x, float y) { if (running_) renderer_.selectAt(x, y)
 void Engine::selectObject(int index) { if (running_) renderer_.selectObject(index); }
 int Engine::selectedObjectIndex() const { return running_ ? renderer_.selectedObjectIndex() : -1; }
 void Engine::setEditorTool(int tool) { if (running_) renderer_.setEditorTool(tool); }
+void Engine::beginManipulation(float x, float y) { if (running_) renderer_.beginManipulation(x, y); }
 void Engine::manipulateSelected(float dx, float dy) {
     if (running_) renderer_.manipulateSelected(dx, dy);
 }
