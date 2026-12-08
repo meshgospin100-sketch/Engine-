@@ -17,6 +17,7 @@ public:
     explicit GameObject(std::string objectName) : name(std::move(objectName)) {}
     std::string name;
     Transform transform;
+    int parentIndex = -1;
     MeshRendererComponent meshRenderer;
     bool active = true;
 };
