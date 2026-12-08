@@ -7,6 +7,8 @@
 #include "Material.h"
 
 namespace engine {
+class Terrain;
+
 struct MeshRendererComponent {
     std::shared_ptr<Mesh> mesh;
     Material material;
@@ -19,6 +21,7 @@ public:
     Transform transform;
     int parentIndex = -1;
     MeshRendererComponent meshRenderer;
+    std::shared_ptr<Terrain> terrain;
     bool active = true;
     bool selectable = true;
 };
