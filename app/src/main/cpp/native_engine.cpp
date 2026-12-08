@@ -27,6 +27,16 @@ Java_com_meshgospin_engine_NativeBridge_nativeRender(JNIEnv*, jclass) {
     gEngine.render();
 }
 
+extern "C" JNIEXPORT jint JNICALL
+Java_com_meshgospin_engine_NativeBridge_nativeImportModel(JNIEnv* env, jclass, jstring path) {
+    if (!path) return 0;
+    const char* chars = env->GetStringUTFChars(path, nullptr);
+    if (!chars) return 0;
+    const int count = gEngine.importModel(chars);
+    env->ReleaseStringUTFChars(path, chars);
+    return static_cast<jint>(count);
+}
+
 extern "C" JNIEXPORT void JNICALL
 Java_com_meshgospin_engine_NativeBridge_nativeShutdown(JNIEnv*, jclass) {
     gEngine.shutdown();
