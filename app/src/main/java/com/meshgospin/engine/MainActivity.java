@@ -24,9 +24,10 @@ public final class MainActivity extends Activity {
     private LinearLayout toolRail;
     private TextView selectedDetails;
     private TextView statusText;
-    private TextView[] toolButtons = new TextView[4];
-    private TextView[] objectRows = new TextView[3];
+    private TextView[] toolButtons = new TextView[5];
+    private TextView[] objectRows = new TextView[4];
     private int activeTool = 0;
+    private int terrainBrush = 0;
     private int selectedObject = -1;
     private LinearLayout assetBrowser;
     private int nextImportedObjectIndex = 7;
@@ -143,6 +144,7 @@ public final class MainActivity extends Activity {
         addTool(rail, 1, "↔", "Move");
         addTool(rail, 2, "⟳", "Rotate");
         addTool(rail, 3, "⇲", "Scale");
+        addTool(rail, 4, "⌁", "Sculpt");
         return rail;
     }
 
@@ -154,8 +156,15 @@ public final class MainActivity extends Activity {
         button.setGravity(Gravity.CENTER);
         button.setBackgroundColor(COLOR_PANEL_DARK);
         button.setOnClickListener(v -> {
-            activeTool = tool;
-            surface.setEditorTool(tool);
+            if (tool == 4 && activeTool == 4) {
+                terrainBrush = (terrainBrush + 1) % 4;
+                surface.setTerrainBrush(terrainBrush);
+                String[] brushes = {"Raise", "Lower", "Smooth", "Flatten"};
+                Toast.makeText(this, "Terrain brush: " + brushes[terrainBrush], Toast.LENGTH_SHORT).show();
+            } else {
+                activeTool = tool;
+                surface.setEditorTool(tool);
+            }
             applyToolState();
         });
         toolButtons[tool] = button;
@@ -175,9 +184,10 @@ public final class MainActivity extends Activity {
         panel.addView(heading, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(20)));
 
-        addObjectRow(panel, 0, 4, "Main Cube");
-        addObjectRow(panel, 1, 5, "Secondary Cube");
-        addObjectRow(panel, 2, 6, "Third Cube");
+        addObjectRow(panel, 0, 1, "Landscape");
+        addObjectRow(panel, 1, 4, "Main Cube");
+        addObjectRow(panel, 2, 5, "Secondary Cube");
+        addObjectRow(panel, 3, 6, "Third Cube");
 
         View divider = new View(this);
         divider.setBackgroundColor(COLOR_LINE);
@@ -256,7 +266,8 @@ public final class MainActivity extends Activity {
         if (statusText != null) {
             String gesture = activeTool == 0 ? "DRAG: ORBIT"
                     : activeTool == 1 ? "DRAG: MOVE"
-                    : activeTool == 2 ? "DRAG: ROTATE" : "DRAG: SCALE";
+                    : activeTool == 2 ? "DRAG: ROTATE"
+                    : activeTool == 3 ? "DRAG: SCALE" : "DRAG: SCULPT TERRAIN";
             statusText.setText("PERSPECTIVE  •  TAP: SELECT  •  " + gesture
                     + "  •  PINCH: ZOOM  •  2 FINGERS: PAN");
         }
@@ -264,7 +275,7 @@ public final class MainActivity extends Activity {
 
     private void onSelectionChanged(int objectIndex) {
         selectedObject = objectIndex;
-        String[] names = {"", "", "", "", "Main Cube", "Secondary Cube", "Third Cube"};
+        String[] names = {"", "Landscape", "", "", "Main Cube", "Secondary Cube", "Third Cube"};
         String selectedName = objectIndex >= 0 && objectIndex < names.length
                 ? names[objectIndex] : null;
         if (selectedDetails != null) {
@@ -272,7 +283,8 @@ public final class MainActivity extends Activity {
         }
         for (int i = 0; i < objectRows.length; i++) {
             if (objectRows[i] != null) {
-                int index = i + 4;
+                int[] rowObjectIndices = {1, 4, 5, 6};
+                int index = rowObjectIndices[i];
                 objectRows[i].setBackgroundColor(index == objectIndex
                         ? COLOR_LINE : COLOR_PANEL);
             }
