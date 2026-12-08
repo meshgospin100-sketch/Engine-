@@ -8,7 +8,9 @@ public:
  void orbitCamera(float deltaX,float deltaY); void zoomCamera(float factor); void panCamera(float deltaX,float deltaY);
  void selectAt(float ndcX,float ndcY); void selectObject(int objectIndex); int selectedObjectIndex()const;
  void setEditorTool(int tool); void beginManipulation(float pixelX,float pixelY); void manipulateSelected(float deltaX,float deltaY);
- int importModel(const std::string& path); void shutdown();
+ int importModel(const std::string& path);
+ void setTerrainBrush(int brush); bool sculptTerrainAt(float ndcX,float ndcY,float deltaSeconds);
+ void shutdown();
 private: Renderer renderer_; bool running_=false;
 };
 }
