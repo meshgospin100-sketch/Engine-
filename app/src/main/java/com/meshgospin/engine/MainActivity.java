@@ -47,27 +47,27 @@ public final class MainActivity extends Activity {
         root.setBackgroundColor(COLOR_APP);
 
         root.addView(buildHeader(), new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(36)));
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(30)));
 
         LinearLayout workspace = new LinearLayout(this);
         workspace.setOrientation(LinearLayout.HORIZONTAL);
         workspace.setBackgroundColor(COLOR_APP);
 
         toolRail = buildToolRail();
-        workspace.addView(toolRail, new LinearLayout.LayoutParams(dp(43),
+        workspace.addView(toolRail, new LinearLayout.LayoutParams(dp(36),
                 LinearLayout.LayoutParams.MATCH_PARENT));
 
         surface = new EngineSurface(this, this::onSelectionChanged);
         workspace.addView(surface, new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.MATCH_PARENT, 1.0f));
 
-        workspace.addView(buildWorldPanel(), new LinearLayout.LayoutParams(dp(126),
+        workspace.addView(buildWorldPanel(), new LinearLayout.LayoutParams(dp(104),
                 LinearLayout.LayoutParams.MATCH_PARENT));
 
         root.addView(workspace, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1.0f));
         root.addView(buildStatusBar(), new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(22)));
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(18)));
 
         setContentView(root);
         applyToolState();
@@ -141,20 +141,20 @@ public final class MainActivity extends Activity {
         });
         toolButtons[tool] = button;
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(43));
-        params.bottomMargin = dp(3);
+                0, 1.0f);
+        params.bottomMargin = dp(2);
         rail.addView(button, params);
     }
 
     private LinearLayout buildWorldPanel() {
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(7), dp(5), dp(5), dp(4));
+        panel.setPadding(dp(5), dp(3), dp(3), dp(3));
         panel.setBackgroundColor(COLOR_PANEL);
 
         TextView heading = label("WORLD OUTLINER", 9, COLOR_MUTED, true);
         panel.addView(heading, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(26)));
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(20)));
 
         addObjectRow(panel, 0, 4, "Main Cube");
         addObjectRow(panel, 1, 5, "Secondary Cube");
@@ -164,19 +164,19 @@ public final class MainActivity extends Activity {
         divider.setBackgroundColor(COLOR_LINE);
         LinearLayout.LayoutParams dividerParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
-        dividerParams.topMargin = dp(5);
-        dividerParams.bottomMargin = dp(5);
+        dividerParams.topMargin = dp(3);
+        dividerParams.bottomMargin = dp(3);
         panel.addView(divider, dividerParams);
 
         TextView detailsHeading = label("DETAILS", 9, COLOR_MUTED, true);
         panel.addView(detailsHeading, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(23)));
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(19)));
 
         selectedDetails = label("No object selected", 10, COLOR_TEXT, true);
         selectedDetails.setGravity(Gravity.TOP);
         selectedDetails.setPadding(0, dp(4), 0, 0);
         panel.addView(selectedDetails, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(44)));
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(34)));
 
         TextView hint = label("Select an object to show its active transform tools.", 9,
                 COLOR_MUTED, false);
@@ -196,7 +196,7 @@ public final class MainActivity extends Activity {
         });
         objectRows[row] = item;
         panel.addView(item, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(25)));
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(21)));
     }
 
     private View buildStatusBar() {
