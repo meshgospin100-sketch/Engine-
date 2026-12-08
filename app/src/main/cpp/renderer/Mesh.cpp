@@ -92,10 +92,10 @@ Mesh Mesh::createGrid(float halfExtent, float spacing) {
     if (spacing <= 0.0f) spacing = 1.0f;
     for (float p = -halfExtent; p <= halfExtent + 0.001f; p += spacing) {
         const unsigned short base = static_cast<unsigned short>(vertices.size());
-        vertices.push_back({{p,0.006f,-halfExtent},{0,1,0}});
-        vertices.push_back({{p,0.006f,halfExtent},{0,1,0}});
-        vertices.push_back({{-halfExtent,0.006f,p},{0,1,0}});
-        vertices.push_back({{halfExtent,0.006f,p},{0,1,0}});
+        vertices.push_back({{p,0.006f,-halfExtent},{0,1,0},{0,0}});
+        vertices.push_back({{p,0.006f,halfExtent},{0,1,0},{0,0}});
+        vertices.push_back({{-halfExtent,0.006f,p},{0,1,0},{0,0}});
+        vertices.push_back({{halfExtent,0.006f,p},{0,1,0},{0,0}});
         for (unsigned short i = 0; i < 4; ++i)
             indices.push_back(static_cast<unsigned short>(base + i));
     }
