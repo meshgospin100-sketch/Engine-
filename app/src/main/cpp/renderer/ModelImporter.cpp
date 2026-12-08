@@ -66,7 +66,7 @@ ModelImportResult ModelImporter::loadGLTF(const std::string& path){
    }
    std::vector<unsigned short> inds;
    if(prim.indices){
-    if(prim.indices->count>196605){out.error="Mesh index count exceeds importer safety limit";return out;}
+    if(prim.indices->count>static_cast<cgltf_size>(std::numeric_limits<GLsizei>::max())){out.error="Mesh index count exceeds the OpenGL draw limit";return out;}
     inds.reserve(prim.indices->count);
     for(cgltf_size ii=0;ii<prim.indices->count;++ii){
      const cgltf_size ix=cgltf_accessor_read_index(prim.indices,ii);
