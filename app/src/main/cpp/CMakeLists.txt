@@ -6,6 +6,7 @@ add_library(engine SHARED
     core/Logger.cpp
     renderer/Camera.cpp
     renderer/Mesh.cpp
+    renderer/Texture2D.cpp
     renderer/Renderer.cpp
     scene/Scene.cpp
 )
