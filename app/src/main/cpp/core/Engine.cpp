@@ -15,5 +15,7 @@ void Engine::setEditorTool(int t){if(running_)renderer_.setEditorTool(t);}
 void Engine::beginManipulation(float x,float y){if(running_)renderer_.beginManipulation(x,y);}
 void Engine::manipulateSelected(float x,float y){if(running_)renderer_.manipulateSelected(x,y);}
 int Engine::importModel(const std::string& path){return running_?renderer_.importModel(path):0;}
+void Engine::setTerrainBrush(int brush){if(running_)renderer_.setTerrainBrush(brush);}
+bool Engine::sculptTerrainAt(float x,float y,float dt){return running_&&renderer_.sculptTerrainAt(x,y,dt);}
 void Engine::shutdown(){if(!running_)return;renderer_.shutdown();running_=false;Logger::write(LogLevel::Info,"Engine shut down");}
 }
