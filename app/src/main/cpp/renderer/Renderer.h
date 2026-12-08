@@ -18,6 +18,7 @@ public:
     void selectObject(int objectIndex);
     int selectedObjectIndex() const { return selectedIndex_; }
     void setEditorTool(int tool);
+    void beginManipulation(float pixelX, float pixelY);
     void manipulateSelected(float deltaX, float deltaY);
 
 private:
@@ -37,6 +38,10 @@ private:
     int width_ = 1, height_ = 1;
     int selectedIndex_ = -1;
     int editorTool_ = 0;
+    int selectedAxis_ = -1;
+    Vector3 dragAxisWorld_{0.0f, 0.0f, 0.0f};
+    Vector3 dragAxisScreen_{0.0f, 0.0f, 0.0f};
+    float dragUnitsPerPixel_ = 0.0f;
     bool initialized_ = false;
     Camera camera_;
     Scene scene_;
