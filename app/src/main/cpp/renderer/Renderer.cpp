@@ -1,6 +1,8 @@
 #include "Renderer.h"
 #include <algorithm>
+#include <cmath>
 #include <string>
+#include <vector>
 #include "../core/Logger.h"
 
 namespace engine {
@@ -51,42 +53,107 @@ void main() {
     gl_FragColor = vec4(illumination, 1.0);
 }
 )";
+const char* kEditorVertexShader = R"(
+attribute vec3 aPosition;
+attribute vec3 aColor;
+uniform mat4 uMVP;
+varying vec3 vColor;
+void main() {
+    vColor = aColor;
+    gl_Position = uMVP * vec4(aPosition, 1.0);
+}
+)";
+const char* kEditorFragmentShader = R"(
+precision mediump float;
+varying vec3 vColor;
+void main() { gl_FragColor = vec4(vColor, 1.0); }
+)";
+
+GLuint compileShader(GLenum type, const char* source) {
+    GLuint shader = glCreateShader(type);
+    glShaderSource(shader, 1, &source, nullptr);
+    glCompileShader(shader);
+    GLint ok = GL_FALSE;
+    glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
+    if (ok == GL_FALSE) {
+        GLint length = 0;
+        glGetShaderiv(shader, GL_INFO_LOG_LENGTH, &length);
+        std::string log(static_cast<size_t>(std::max(length, 1)), '\0');
+        glGetShaderInfoLog(shader, length, nullptr, log.data());
+        Logger::write(LogLevel::Error, "Shader compile failed: " + log);
+        glDeleteShader(shader);
+        return 0;
+    }
+    return shader;
+}
+
+Vector3 transformPoint(const Matrix4& matrix, const Vector3& point) {
+    return {
+        matrix.m[0] * point.x + matrix.m[4] * point.y + matrix.m[8] * point.z + matrix.m[12],
+        matrix.m[1] * point.x + matrix.m[5] * point.y + matrix.m[9] * point.z + matrix.m[13],
+        matrix.m[2] * point.x + matrix.m[6] * point.y + matrix.m[10] * point.z + matrix.m[14]
+    };
+}
+
+float maxWorldScale(const Matrix4& matrix) {
+    const float sx = Vector3{matrix.m[0], matrix.m[1], matrix.m[2]}.length();
+    const float sy = Vector3{matrix.m[4], matrix.m[5], matrix.m[6]}.length();
+    const float sz = Vector3{matrix.m[8], matrix.m[9], matrix.m[10]}.length();
+    return std::max(sx, std::max(sy, sz));
+}
 }
 
 GLuint Renderer::buildProgram() {
-    const auto compile = [](GLenum type, const char* source) -> GLuint {
-        GLuint shader = glCreateShader(type);
-        glShaderSource(shader, 1, &source, nullptr);
-        glCompileShader(shader);
-        GLint ok = GL_FALSE;
-        glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
-        if (ok == GL_FALSE) {
-            GLint length = 0; glGetShaderiv(shader, GL_INFO_LOG_LENGTH, &length);
-            std::string log(static_cast<size_t>(std::max(length, 1)), '\0');
-            glGetShaderInfoLog(shader, length, nullptr, log.data());
-            Logger::write(LogLevel::Error, "Shader compile failed: " + log);
-            glDeleteShader(shader); return 0;
-        }
-        return shader;
-    };
-    GLuint vs = compile(GL_VERTEX_SHADER, kVertexShader);
+    GLuint vs = compileShader(GL_VERTEX_SHADER, kVertexShader);
     if (!vs) return 0;
-    GLuint fs = compile(GL_FRAGMENT_SHADER, kFragmentShader);
+    GLuint fs = compileShader(GL_FRAGMENT_SHADER, kFragmentShader);
     if (!fs) { glDeleteShader(vs); return 0; }
     GLuint program = glCreateProgram();
-    glAttachShader(program, vs); glAttachShader(program, fs);
+    glAttachShader(program, vs);
+    glAttachShader(program, fs);
     glBindAttribLocation(program, 0, "aPosition");
     glBindAttribLocation(program, 1, "aNormal");
     glBindAttribLocation(program, 2, "aTexCoord");
     glLinkProgram(program);
-    glDeleteShader(vs); glDeleteShader(fs);
-    GLint linked = GL_FALSE; glGetProgramiv(program, GL_LINK_STATUS, &linked);
+    glDeleteShader(vs);
+    glDeleteShader(fs);
+    GLint linked = GL_FALSE;
+    glGetProgramiv(program, GL_LINK_STATUS, &linked);
     if (linked == GL_FALSE) {
-        GLint length = 0; glGetProgramiv(program, GL_INFO_LOG_LENGTH, &length);
+        GLint length = 0;
+        glGetProgramiv(program, GL_INFO_LOG_LENGTH, &length);
         std::string log(static_cast<size_t>(std::max(length, 1)), '\0');
         glGetProgramInfoLog(program, length, nullptr, log.data());
         Logger::write(LogLevel::Error, "Shader link failed: " + log);
-        glDeleteProgram(program); return 0;
+        glDeleteProgram(program);
+        return 0;
+    }
+    return program;
+}
+
+GLuint Renderer::buildEditorProgram() {
+    GLuint vs = compileShader(GL_VERTEX_SHADER, kEditorVertexShader);
+    if (!vs) return 0;
+    GLuint fs = compileShader(GL_FRAGMENT_SHADER, kEditorFragmentShader);
+    if (!fs) { glDeleteShader(vs); return 0; }
+    GLuint program = glCreateProgram();
+    glAttachShader(program, vs);
+    glAttachShader(program, fs);
+    glBindAttribLocation(program, 0, "aPosition");
+    glBindAttribLocation(program, 1, "aColor");
+    glLinkProgram(program);
+    glDeleteShader(vs);
+    glDeleteShader(fs);
+    GLint linked = GL_FALSE;
+    glGetProgramiv(program, GL_LINK_STATUS, &linked);
+    if (linked == GL_FALSE) {
+        GLint length = 0;
+        glGetProgramiv(program, GL_INFO_LOG_LENGTH, &length);
+        std::string log(static_cast<size_t>(std::max(length, 1)), '\0');
+        glGetProgramInfoLog(program, length, nullptr, log.data());
+        Logger::write(LogLevel::Error, "Editor shader link failed: " + log);
+        glDeleteProgram(program);
+        return 0;
     }
     return program;
 }
@@ -94,7 +161,14 @@ GLuint Renderer::buildProgram() {
 void Renderer::initialize() {
     if (initialized_) shutdown();
     program_ = buildProgram();
-    if (!program_) { Logger::write(LogLevel::Error, "Renderer shader program creation failed"); return; }
+    editorProgram_ = buildEditorProgram();
+    if (!program_ || !editorProgram_) {
+        Logger::write(LogLevel::Error, "Renderer shader program creation failed");
+        if (program_) glDeleteProgram(program_);
+        if (editorProgram_) glDeleteProgram(editorProgram_);
+        program_ = editorProgram_ = 0;
+        return;
+    }
     mvpLocation_ = glGetUniformLocation(program_, "uMVP");
     modelLocation_ = glGetUniformLocation(program_, "uModel");
     colorLocation_ = glGetUniformLocation(program_, "uBaseColor");
@@ -105,15 +179,21 @@ void Renderer::initialize() {
     unlitLocation_ = glGetUniformLocation(program_, "uUnlit");
     textureLocation_ = glGetUniformLocation(program_, "uTexture");
     hasTextureLocation_ = glGetUniformLocation(program_, "uHasTexture");
+    editorMvpLocation_ = glGetUniformLocation(editorProgram_, "uMVP");
+    glGenBuffers(1, &editorVertexBuffer_);
+
     scene_.buildDefaultScene();
-    glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL); glDisable(GL_CULL_FACE);
-    glClearColor(0.39f, 0.57f, 0.72f, 1.0f);
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LEQUAL);
+    glDisable(GL_CULL_FACE);
+    glClearColor(0.075f, 0.095f, 0.12f, 1.0f);
     initialized_ = true;
-    Logger::write(LogLevel::Info, "OpenGL ES 2 renderer initialized");
+    Logger::write(LogLevel::Info, "OpenGL ES editor viewport initialized");
 }
 
 void Renderer::resize(int width, int height) {
-    width_ = std::max(width, 1); height_ = std::max(height, 1);
+    width_ = std::max(width, 1);
+    height_ = std::max(height, 1);
     glViewport(0, 0, width_, height_);
 }
 
@@ -122,7 +202,8 @@ void Renderer::drawObject(const GameObject& object, const Matrix4& model,
     if (!object.active || !object.meshRenderer.mesh) return;
     Mesh& mesh = *object.meshRenderer.mesh;
     if (!mesh.isUploaded() && !mesh.upload()) {
-        Logger::write(LogLevel::Error, "Scene mesh buffer upload failed"); return;
+        Logger::write(LogLevel::Error, "Scene mesh buffer upload failed");
+        return;
     }
     const Matrix4 mvp = Matrix4::multiply(viewProjection, model);
     const Material& material = object.meshRenderer.material;
@@ -144,6 +225,68 @@ void Renderer::drawObject(const GameObject& object, const Matrix4& model,
     mesh.draw();
 }
 
+void Renderer::drawEditorOverlay(const Matrix4& viewProjection) {
+    if (!editorProgram_ || !editorVertexBuffer_) return;
+    struct EditorVertex { float position[3]; float color[3]; };
+    std::vector<EditorVertex> vertices;
+    vertices.reserve(128);
+    const auto addLine = [&vertices](const Vector3& a, const Vector3& b, const Vector3& color) {
+        vertices.push_back({{a.x, a.y, a.z}, {color.x, color.y, color.z}});
+        vertices.push_back({{b.x, b.y, b.z}, {color.x, color.y, color.z}});
+    };
+
+    addLine({0.0f, 0.018f, 0.0f}, {4.0f, 0.018f, 0.0f}, {0.95f, 0.23f, 0.20f});
+    addLine({0.0f, 0.018f, 0.0f}, {0.0f, 4.0f, 0.0f}, {0.25f, 0.88f, 0.38f});
+    addLine({0.0f, 0.018f, 0.0f}, {0.0f, 0.018f, 4.0f}, {0.25f, 0.55f, 1.0f});
+
+    const GameObject* selected = scene_.objectAt(selectedIndex_);
+    if (selected && selected->active && selected->meshRenderer.mesh) {
+        const Matrix4 model = scene_.worldMatrix(selectedIndex_);
+        const float bounds = 1.035f;
+        Vector3 corners[8];
+        int corner = 0;
+        for (int z = -1; z <= 1; z += 2)
+            for (int y = -1; y <= 1; y += 2)
+                for (int x = -1; x <= 1; x += 2)
+                    corners[corner++] = transformPoint(model,
+                        {x * bounds, y * bounds, z * bounds});
+
+        const int edges[12][2] = {
+            {0,1},{0,2},{0,4},{1,3},{1,5},{2,3},
+            {2,6},{3,7},{4,5},{4,6},{5,7},{6,7}
+        };
+        for (const auto& edge : edges)
+            addLine(corners[edge[0]], corners[edge[1]], {1.0f, 0.78f, 0.18f});
+
+        const Vector3 center{model.m[12], model.m[13], model.m[14]};
+        const float axisLength = std::max(1.25f, maxWorldScale(model) * 1.8f);
+        addLine(center, center + Vector3{axisLength, 0.0f, 0.0f}, {1.0f, 0.20f, 0.16f});
+        addLine(center, center + Vector3{0.0f, axisLength, 0.0f}, {0.20f, 1.0f, 0.35f});
+        addLine(center, center + Vector3{0.0f, 0.0f, axisLength}, {0.20f, 0.55f, 1.0f});
+    }
+
+    if (vertices.empty()) return;
+    glUseProgram(editorProgram_);
+    glUniformMatrix4fv(editorMvpLocation_, 1, GL_FALSE, viewProjection.m);
+    glBindBuffer(GL_ARRAY_BUFFER, editorVertexBuffer_);
+    glBufferData(GL_ARRAY_BUFFER,
+        static_cast<GLsizeiptr>(vertices.size() * sizeof(EditorVertex)),
+        vertices.data(), GL_DYNAMIC_DRAW);
+    glEnableVertexAttribArray(0);
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(EditorVertex),
+        reinterpret_cast<const void*>(offsetof(EditorVertex, position)));
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(EditorVertex),
+        reinterpret_cast<const void*>(offsetof(EditorVertex, color)));
+    glDepthMask(GL_FALSE);
+    glDrawArrays(GL_LINES, 0, static_cast<GLsizei>(vertices.size()));
+    glDepthMask(GL_TRUE);
+    glDisableVertexAttribArray(0);
+    glDisableVertexAttribArray(1);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    glUseProgram(0);
+}
+
 void Renderer::render() {
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     if (!initialized_) return;
@@ -156,14 +299,82 @@ void Renderer::render() {
         drawObject(objects[i], scene_.worldMatrix(static_cast<int>(i)), viewProjection);
     glBindTexture(GL_TEXTURE_2D, 0);
     glUseProgram(0);
+    drawEditorOverlay(viewProjection);
 }
+
 void Renderer::orbitCamera(float dx, float dy) { camera_.orbit(dx, dy); }
 void Renderer::zoomCamera(float factor) { camera_.zoom(factor); }
+void Renderer::panCamera(float dx, float dy) { camera_.pan(dx, dy, static_cast<float>(height_)); }
+
+void Renderer::selectAt(float ndcX, float ndcY) {
+    const float aspect = static_cast<float>(width_) / static_cast<float>(height_);
+    const Vector3 origin = camera_.position();
+    const Vector3 direction = camera_.rayDirection(ndcX, ndcY, aspect);
+    float nearestDistance = 1.0e30f;
+    int nearestIndex = -1;
+    const auto& objects = scene_.objects();
+    for (std::size_t i = 0; i < objects.size(); ++i) {
+        const GameObject& object = objects[i];
+        if (!object.active || !object.selectable || !object.meshRenderer.mesh) continue;
+        const Matrix4 model = scene_.worldMatrix(static_cast<int>(i));
+        const Vector3 center{model.m[12], model.m[13], model.m[14]};
+        const float radius = maxWorldScale(model) * 1.78f;
+        const Vector3 offset = origin - center;
+        const float b = Vector3::dot(offset, direction);
+        const float c = Vector3::dot(offset, offset) - radius * radius;
+        const float discriminant = b * b - c;
+        if (discriminant < 0.0f) continue;
+        const float root = std::sqrt(discriminant);
+        float distance = -b - root;
+        if (distance < 0.0f) distance = -b + root;
+        if (distance >= 0.0f && distance < nearestDistance) {
+            nearestDistance = distance;
+            nearestIndex = static_cast<int>(i);
+        }
+    }
+    selectedIndex_ = nearestIndex;
+}
+
+void Renderer::selectObject(int objectIndex) {
+    const GameObject* object = scene_.objectAt(objectIndex);
+    selectedIndex_ = (object && object->active && object->selectable
+        && object->meshRenderer.mesh) ? objectIndex : -1;
+}
+
+void Renderer::setEditorTool(int tool) { editorTool_ = std::clamp(tool, 0, 3); }
+
+void Renderer::manipulateSelected(float dx, float dy) {
+    if (editorTool_ == 0) {
+        orbitCamera(dx, dy);
+        return;
+    }
+    GameObject* object = scene_.objectAt(selectedIndex_);
+    if (!object || !object->selectable) return;
+    if (editorTool_ == 1) {
+        const float units = camera_.worldUnitsPerPixel(static_cast<float>(height_));
+        object->transform.position = object->transform.position
+            + camera_.rightVector() * (dx * units)
+            + camera_.upVector() * (-dy * units);
+    } else if (editorTool_ == 2) {
+        object->transform.rotationDegrees.y += dx * 0.55f;
+        object->transform.rotationDegrees.x += dy * 0.55f;
+    } else if (editorTool_ == 3) {
+        const float factor = std::exp((dx - dy) * 0.005f);
+        object->transform.scale.x = std::clamp(object->transform.scale.x * factor, 0.05f, 100.0f);
+        object->transform.scale.y = std::clamp(object->transform.scale.y * factor, 0.05f, 100.0f);
+        object->transform.scale.z = std::clamp(object->transform.scale.z * factor, 0.05f, 100.0f);
+    }
+}
+
 void Renderer::shutdown() {
-    if (!initialized_ && !program_) return;
+    if (!initialized_ && !program_ && !editorProgram_) return;
     scene_.clear();
     if (program_) glDeleteProgram(program_);
-    program_ = 0; initialized_ = false;
-    Logger::write(LogLevel::Info, "Renderer shut down");
+    if (editorProgram_) glDeleteProgram(editorProgram_);
+    if (editorVertexBuffer_) glDeleteBuffers(1, &editorVertexBuffer_);
+    program_ = editorProgram_ = editorVertexBuffer_ = 0;
+    selectedIndex_ = -1;
+    initialized_ = false;
+    Logger::write(LogLevel::Info, "Editor viewport shut down");
 }
 }
