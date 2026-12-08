@@ -68,6 +68,11 @@ Java_com_meshgospin_engine_NativeBridge_nativeSetEditorTool(JNIEnv*, jclass, jin
 }
 
 extern "C" JNIEXPORT void JNICALL
+Java_com_meshgospin_engine_NativeBridge_nativeBeginManipulation(JNIEnv*, jclass, jfloat x, jfloat y) {
+    gEngine.beginManipulation(x, y);
+}
+
+extern "C" JNIEXPORT void JNICALL
 Java_com_meshgospin_engine_NativeBridge_nativeManipulate(JNIEnv*, jclass, jfloat dx, jfloat dy) {
     gEngine.manipulateSelected(dx, dy);
 }
