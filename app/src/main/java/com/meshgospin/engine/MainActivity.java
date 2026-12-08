@@ -141,7 +141,7 @@ public final class MainActivity extends Activity {
         });
         toolButtons[tool] = button;
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                0, 1.0f);
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1.0f);
         params.bottomMargin = dp(2);
         rail.addView(button, params);
     }
