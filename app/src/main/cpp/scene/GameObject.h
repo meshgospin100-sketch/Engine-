@@ -20,5 +20,6 @@ public:
     int parentIndex = -1;
     MeshRendererComponent meshRenderer;
     bool active = true;
+    bool selectable = true;
 };
 }
