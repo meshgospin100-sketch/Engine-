@@ -16,5 +16,6 @@ final class NativeBridge {
     static native void nativeSelectObject(int objectIndex);
     static native int nativeGetSelectedObjectIndex();
     static native void nativeSetEditorTool(int tool);
+    static native void nativeBeginManipulation(float pixelX, float pixelY);
     static native void nativeManipulate(float deltaX, float deltaY);
 }
