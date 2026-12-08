@@ -41,6 +41,13 @@ final class EngineSurface extends GLSurfaceView implements GLSurfaceView.Rendere
         NativeBridge.nativeRender();
     }
 
+    void importModel(String absolutePath, java.util.function.IntConsumer completion) {
+        queueEvent(() -> {
+            int importedCount = NativeBridge.nativeImportModel(absolutePath);
+            post(() -> completion.accept(importedCount));
+        });
+    }
+
     void setEditorTool(int tool) {
         activeTool = Math.max(0, Math.min(3, tool));
         queueEvent(() -> NativeBridge.nativeSetEditorTool(activeTool));
