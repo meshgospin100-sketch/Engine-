@@ -1,5 +1,7 @@
 #pragma once
+#include <memory>
 #include "../math/Vector3.h"
+#include "../renderer/Texture2D.h"
 
 namespace engine {
 struct Material {
